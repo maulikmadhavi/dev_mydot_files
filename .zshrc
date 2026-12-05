@@ -1,6 +1,6 @@
 # If you come from bash you might have to change your $PATH.
 # export PATH=$HOME/bin:$HOME/.local/bin:/usr/local/bin:$PATH
-export PATH="$HOME/.pixi/bin:$PATH"
+export PATH="$HOME/.pixi/bin:$HOME/.local/bin:$PATH"   # ~/.local/bin: plocate built by setup.sh
 
 # Path to your Oh My Zsh installation.
 export ZSH="$HOME/.oh-my-zsh"
@@ -9,7 +9,7 @@ export ZSH="$HOME/.oh-my-zsh"
 # load a random theme each time Oh My Zsh is loaded, in which case,
 # to know which specific one was loaded, run: echo $RANDOM_THEME
 # See https://github.com/ohmyzsh/ohmyzsh/wiki/Themes
-ZSH_THEME="alanpeabody"
+ZSH_THEME="maulik"
 
 # Set list of themes to pick from when loading at random
 # Setting this variable when ZSH_THEME=random will cause zsh to load
@@ -63,8 +63,10 @@ COMPLETION_WAITING_DOTS="true"
 # see 'man strftime' for details.
 # HIST_STAMPS="mm/dd/yyyy"
 
-# Would you like to use another custom folder than $ZSH/custom?
-# ZSH_CUSTOM=/path/to/new-custom-folder
+# Custom themes/plugins live in the dotfiles repo (stowed to ~/oh-my-zsh-custom)
+# instead of inside the oh-my-zsh submodule, so the submodule stays clean and
+# theme edits in the repo are live without a copy step.
+ZSH_CUSTOM="$HOME/oh-my-zsh-custom"
 
 # Which plugins would you like to load?
 # Standard plugins can be found in $ZSH/plugins/
@@ -81,9 +83,24 @@ plugins=(git zsh-autosuggestions z colored-man-pages fzf zsh-syntax-highlighting
 export FZF_BASE=/usr/share/fzf
 
 ZSH_DISABLE_COMPFIX=true
-source $ZSH/oh-my-zsh.sh
+source "$ZSH/oh-my-zsh.sh"
 
 alias vim=nvim
+
+# Personal shell utility functions (compare_directories, custom_rsync, ...)
+[ -f ~/utils.sh ] && source ~/utils.sh
+
+# plocate's per-user index has no root cron job to refresh it, so rebuild it in
+# the background once it is a day old ((Nm-1) = modified within the last day).
+_plocate_fresh=(~/.cache/plocate/plocate.db(Nm-1))
+if [[ -x ~/.local/bin/updatedb && ${#_plocate_fresh} -eq 0 ]]; then
+    (plocate_update >/dev/null 2>&1 &)
+fi
+unset _plocate_fresh
+
+# Machine-local secrets/overrides (MINUET_ENDPOINT, ...) — never committed
+[ -f ~/.zshrc.local ] && source ~/.zshrc.local
+
 # User configuration
 
 # export MANPATH="/usr/local/man:$MANPATH"
@@ -113,18 +130,17 @@ alias vim=nvim
 # alias zshconfig="mate ~/.zshrc"
 # alias ohmyzsh="mate ~/.oh-my-zsh"
 #
-export PATH="~/.pixi/bin:$PATH"
 
 # >>> conda initialize >>>
 # !! Contents within this block are managed by 'conda init' !!
-__conda_setup="$('~/miniconda3/bin/conda' 'shell.zsh' 'hook' 2> /dev/null)"
+__conda_setup="$("$HOME/miniconda3/bin/conda" 'shell.zsh' 'hook' 2> /dev/null)"
 if [ $? -eq 0 ]; then
     eval "$__conda_setup"
 else
-    if [ -f "~/miniconda3/etc/profile.d/conda.sh" ]; then
-        . "~/miniconda3/etc/profile.d/conda.sh"
+    if [ -f "$HOME/miniconda3/etc/profile.d/conda.sh" ]; then
+        . "$HOME/miniconda3/etc/profile.d/conda.sh"
     else
-        export PATH="~/miniconda3/bin:$PATH"
+        export PATH="$HOME/miniconda3/bin:$PATH"
     fi
 fi
 unset __conda_setup
@@ -138,7 +154,31 @@ node() { unfunction node; [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"; node
 npm() { unfunction npm; [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"; npm "$@" }
 npx() { unfunction npx; [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"; npx "$@" }
 
-export PATH="~/.pixi/bin:$PATH"
-export FZF_BASE=~/.pixi/bin/fzf
+export FZF_BASE="$HOME/.pixi/bin/fzf"
 
-export PATH="/home/maulik/.pixi/bin:$PATH"
+# ---------------------- one liner ----------------------
+fixspaces() {
+    find "$1" -depth -name "* *" | while IFS= read -r f; do
+        dir=$(dirname "$f")
+        base=$(basename "$f")
+        mv "$f" "$dir/${base// /-}"
+    done
+}
+
+
+fixspaces_preview() {
+    find "$1" -depth -name "* *" | while IFS= read -r f; do
+        dir=$(dirname "$f")
+        base=$(basename "$f")
+        echo mv "$f" "$dir/${base// /-}"
+    done
+}
+if [[ -n "${BASH_VERSION:-}" && -s "$NVM_DIR/bash_completion" ]]; then
+    . "$NVM_DIR/bash_completion"
+fi
+
+# Free Ctrl-S / Ctrl-Q from terminal flow control (XON/XOFF). Without this,
+# Ctrl-S freezes the terminal on WSL and Linux until Ctrl-Q — which makes any
+# Ctrl-S keybinding feel broken. Windows Terminal on PowerShell is unaffected,
+# but this keeps behaviour identical across all three environments.
+[[ -o interactive ]] && stty -ixon 2>/dev/null

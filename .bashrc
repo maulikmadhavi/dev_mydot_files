@@ -105,6 +105,9 @@ if [ -f ~/.bash_aliases ]; then
     . ~/.bash_aliases
 fi
 
+# Personal shell utility functions (compare_directories, custom_rsync, ...)
+[ -f ~/utils.sh ] && source ~/utils.sh
+
 # enable programmable completion features (you don't need to enable
 # this, if it's already enabled in /etc/bash.bashrc and /etc/profile
 # sources /etc/bash.bashrc).
@@ -118,14 +121,14 @@ fi
 
 # >>> conda initialize >>>
 # !! Contents within this block are managed by 'conda init' !!
-__conda_setup="$('/home/maulik/miniconda3/bin/conda' 'shell.bash' 'hook' 2> /dev/null)"
+__conda_setup="$("~/miniconda3/bin/conda" 'shell.bash' 'hook' 2> /dev/null)"
 if [ $? -eq 0 ]; then
     eval "$__conda_setup"
 else
-    if [ -f "/home/maulik/miniconda3/etc/profile.d/conda.sh" ]; then
-        . "/home/maulik/miniconda3/etc/profile.d/conda.sh"
+    if [ -f "$HOME/miniconda3/etc/profile.d/conda.sh" ]; then
+        . "$HOME/miniconda3/etc/profile.d/conda.sh"
     else
-        export PATH="/home/maulik/miniconda3/bin:$PATH"
+        export PATH="$HOME/miniconda3/bin:$PATH"
     fi
 fi
 unset __conda_setup
@@ -134,7 +137,7 @@ unset __conda_setup
 # >>> cuda initialize >>>
 export PATH=/usr/local/cuda-11.2/bin:$PATH
 export LD_LIBRARY_PATH=/usr/local/cuda-11.2/lib64:$LD_LIBRARY_PATH
-export PATH="$PATH:~/Documents/development/flutter/bin"
+export PATH="$PATH:$HOME/Documents/development/flutter/bin"
 
 
 # For secret file [This file needs to be shared manually]
@@ -153,14 +156,24 @@ export GOPATH=$HOME/go
 # Update PATH to include GOPATH and GOROOT binaries
 export PATH=$GOPATH/bin:$GOROOT/bin:$HOME/.local/bin:$PATH
 
-export PATH="~/.pixi/bin:$PATH"
-
-
-# Just incase zsh is not installed and local install via pixi
-# then add shell and redirect to zsh default
+export PATH="$HOME/.pixi/bin:$PATH"
 
 [[ -s $HOME/.autojump/etc/profile.d/autojump.sh ]] && source $HOME/.autojump/etc/profile.d/autojump.sh
 
-export SHELL=zsh
-exec $SHELL -l
-export PATH="/home/maulik/.pixi/bin:$PATH"
+
+
+# -------------  My oneliner --------------------
+
+fixspaces(){ find "$1" -depth -name "* *" -exec bash -c 'for f; do mv "$f" "${f// /-}"; done' _ {} +; }
+
+fixspaces_preview(){ find "$1" -depth -name "* *" -exec bash -c 'for f; do echo mv "$f" "${f// /-}"; done' _ {} +; }
+
+# ---------------------
+
+# Keep the login shell selected by the remote account. In particular, do not
+# replace an SSH session's Bash with a Zsh that may not exist on the server or
+# may have a machine-local configuration.
+if [[ -z "${SSH_CONNECTION:-}" && -z "${SSH_TTY:-}" ]] && command -v zsh >/dev/null 2>&1; then
+    export SHELL="$(command -v zsh)"
+    exec "$SHELL" -l
+fi
