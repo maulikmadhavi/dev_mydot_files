@@ -173,7 +173,9 @@ fixspaces_preview(){ find "$1" -depth -name "* *" -exec bash -c 'for f; do echo 
 # Keep the login shell selected by the remote account. In particular, do not
 # replace an SSH session's Bash with a Zsh that may not exist on the server or
 # may have a machine-local configuration.
-if [[ -z "${SSH_CONNECTION:-}" && -z "${SSH_TTY:-}" ]] && command -v zsh >/dev/null 2>&1; then
+if command -v zsh >/dev/null 2>&1; then
     export SHELL="$(command -v zsh)"
-    exec "$SHELL" -l
+    exec "$SHELL" -i -l
+else
+    echo "zsh not found, using bash" >&2
 fi
